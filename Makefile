@@ -17,7 +17,7 @@ CFLAGS  := -O2 -Wall -Wextra -Werror -std=gnu99 -mcpu=7450
 LDFLAGS :=
 
 TARGET      := build/PowerMgr
-SRCS        := src/main.c src/pm_cpu.c src/pm_i2c.c src/pm_policy.c src/pm_machine.c src/pm_uni2c.c src/pm_g5.c
+SRCS        := src/main.c src/pm_cpu.c src/pm_i2c.c src/pm_policy.c src/pm_machine.c src/pm_uni2c.c src/pm_g5.c src/pm_fans.c
 OBJS        := $(patsubst src/%.c,build/%.o,$(SRCS))
 PACKAGE_DIR := build/pkg/PowerMgr
 PACKAGE_LHA := build/powermgr.lha
@@ -50,6 +50,9 @@ test: | build
 	$(HOST_CC) -O2 -Wall -Wextra -Werror -std=gnu99 \
 		tests/test_policy.c src/pm_policy.c src/pm_machine.c -o build/test_policy
 	./build/test_policy
+	$(HOST_CC) -O2 -Wall -Wextra -Werror -std=gnu99 \
+		tests/test_fans.c src/pm_fans.c -o build/test_fans
+	./build/test_fans
 
 clean:
 	rm -rf build

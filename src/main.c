@@ -28,11 +28,11 @@
 #include <strings.h>
 
 static const char verstag[] __attribute__((used)) =
-    "$VER: PowerMgr 1.2 (28.12.2026) AmigaOS 4 PowerPC G4/G5 Power Management";
+    "$VER: PowerMgr 1.4 (29.12.2026) AmigaOS 4 PowerPC G4/G5 Power Management";
 static const char stack_cookie[] __attribute__((used)) = "$STACK: 65536";
 
 #define ARGS_TEMPLATE \
-    "STATUS/S,TEMP/S,DAEMON/S,NAP/K,SPEED/K,THROTTLE/K,WARN/K/N,CRIT/K/N,INTERVAL/K/N,QUIET/S,QUIT/S"
+    "STATUS/S,TEMP/S,DAEMON/S,NAP/K,SPEED/K,THROTTLE/K,WARN/K/N,CRIT/K/N,INTERVAL/K/N,QUIET/S,QUIT/S,FANS/K"
 
 enum {
     ARG_STATUS = 0,
@@ -46,6 +46,7 @@ enum {
     ARG_INTERVAL,
     ARG_QUIET,
     ARG_QUIT,
+    ARG_FANS,
     ARG_COUNT
 };
 
@@ -195,8 +196,10 @@ static void print_full_status(const pm_ipc_msg_t *s, int daemon_running)
     }
     printf("  Sensors  : ");
     print_temp_line(&s->temp, (pm_machine_t)s->machine);
-    if (s->machine == PM_MACHINE_G5)
+    if (s->machine == PM_MACHINE_G5) {
         pm_g5_print_fans();
+        printf("  Fan ctrl : %s\n", pm_fans_str((pm_fans_state_t)s->fans_state));
+    }
 }
 
 static int parse_on_off(const char *s, uint8_t *out)
@@ -284,6 +287,7 @@ static void fill_snapshot(pm_ipc_msg_t *out,
     out->uptime_secs   = uptime_secs;
     out->interval_secs = interval_secs;
     out->machine       = (uint32_t)pm_machine();
+    out->fans_state    = (uint32_t)pm_g5_fans_state();
 }
 
 static void query_cpu_clocks(uint64_t *cpu_hz, uint64_t *tb_hz)
@@ -402,7 +406,7 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
     }
 
     if (!quiet) {
-        printf("PowerMgr 1.2 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
+        printf("PowerMgr 1.4 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
                pm_machine_str(pm_machine()), pm_cpu_name(orig_regs.pvr),
                (unsigned long)(cpu_hz / 1000000ull),
                (idle_spawned && cfg.nap_requested) ? "ON" : "OFF",
@@ -428,6 +432,10 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
         }
     }
 
+    int g5_fans = pm_machine() == PM_MACHINE_G5 ? pm_g5_fans_begin() : 0;
+    if (g5_fans)
+        pm_g5_fans_step(cfg.crit_c, cfg.fans_full);
+
     /* Arm periodic timer */
     timer_req->Request.io_Command = TR_ADDREQUEST;
     timer_req->Time.Seconds       = interval_secs;
@@ -442,6 +450,7 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
     uint32_t naps_per_sec  = 0;
     uint64_t total_naps    = 0;
     uint32_t uptime_secs   = 0;
+    uint32_t since_fans    = 0;
 
     uint32_t ipc_mask   = 1u << ipc_port->mp_SigBit;
     uint32_t timer_mask = 1u << timer_port->mp_SigBit;
@@ -484,6 +493,11 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
 
                 if (has_sensor) {
                     pm_sensor_read(&temp);
+                }
+                /* the SMU speeds the fans up if it hears nothing for a while */
+                if (g5_fans && (since_fans += interval_secs) >= 4u) {
+                    since_fans = 0;
+                    pm_g5_fans_step(cfg.crit_c, cfg.fans_full);
                 }
 
                 pm_policy_action_t act;
@@ -543,6 +557,10 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
                     if (m->set_mask & PM_SET_CRIT) {
                         cfg.crit_c = m->set_crit_c;
                     }
+                    if (m->set_mask & PM_SET_FANS) {
+                        cfg.fans_full = m->set_fans_full ? 1 : 0;
+                        pm_g5_fans_step(cfg.crit_c, cfg.fans_full);
+                    }
                     if (m->set_mask & PM_SET_INTERVAL) {
                         if (m->set_interval_s >= 1 && m->set_interval_s <= 60)
                             interval_secs = m->set_interval_s;
@@ -587,6 +605,8 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
         IExec->FreeSignal(done_sig);
     }
 
+    if (g5_fans)
+        pm_g5_fans_end();
     if (caps.can_ictc)
         pm_cpu_write_ictc(orig_regs.ictc);
     if (caps.can_dfs2)
@@ -709,6 +729,17 @@ int main(int argc, char **argv)
         set_mask |= PM_SET_INTERVAL;
     }
 
+    if (args[ARG_FANS]) {
+        const char *v = (const char *)args[ARG_FANS];
+        if (strcasecmp(v, "AUTO") != 0 && strcasecmp(v, "FULL") != 0) {
+            fprintf(stderr, "PowerMgr: FANS must be AUTO or FULL\n");
+            IDOS->FreeArgs(rda);
+            return RETURN_ERROR;
+        }
+        cfg.fans_full = strcasecmp(v, "FULL") == 0;
+        set_mask |= PM_SET_FANS;
+    }
+
     IDOS->FreeArgs(rda);
 
     if (opt_quit) {
@@ -747,7 +778,8 @@ int main(int argc, char **argv)
         pm_ipc_msg_t m;
         memset(&m, 0, sizeof(m));
         m.cmd = PM_CMD_STATUS;
-        if (send_ipc_cmd(&m)) {
+        /* no CPU in the answer: the daemon was just ending and sent it back unread */
+        if (send_ipc_cmd(&m) && m.caps.pvr != 0) {
             print_full_status(&m, 1);
             return RETURN_OK;
         }
@@ -782,6 +814,7 @@ int main(int argc, char **argv)
         m.set_warn_c     = cfg.warn_c;
         m.set_crit_c     = cfg.crit_c;
         m.set_interval_s = interval_secs;
+        m.set_fans_full  = cfg.fans_full;
         if (send_ipc_cmd(&m)) {
             if (!opt_quiet)
                 print_full_status(&m, 1);

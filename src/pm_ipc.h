@@ -24,6 +24,7 @@ typedef enum {
 #define PM_SET_CRIT     (1u << 3)
 #define PM_SET_INTERVAL (1u << 4)
 #define PM_SET_THROTTLE (1u << 5)
+#define PM_SET_FANS     (1u << 6)     /* Power Mac G5 */
 
 typedef struct {
     struct Message msg;
@@ -37,6 +38,7 @@ typedef struct {
     int32_t        set_warn_c;
     int32_t        set_crit_c;
     uint32_t       set_interval_s;
+    uint8_t        set_fans_full;
 
     /* Reply snapshot */
     int32_t          rc;
@@ -56,6 +58,7 @@ typedef struct {
     uint32_t         uptime_secs;
     uint32_t         interval_secs;
     uint32_t         machine;       /* pm_machine_t */
+    uint32_t         fans_state;    /* pm_fans_state_t, G5 */
 } pm_ipc_msg_t;
 
 #endif /* PM_IPC_H */

@@ -126,6 +126,7 @@ typedef struct {
     int32_t         warn_c;       /* default 65 C */
     int32_t         crit_c;       /* default 75 C */
     int32_t         hysteresis_c; /* default 4 C */
+    uint8_t fans_full;       /* Power Mac G5: FANS=FULL */
 } pm_policy_cfg_t;
 
 /* Mutable policy runtime state */

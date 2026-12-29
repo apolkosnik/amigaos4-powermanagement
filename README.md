@@ -45,17 +45,31 @@ chip's PCI ID (Radeon 9200 `1002:5962` = Mac mini; Mobility Radeon
 Sensors  : ADT7467 Remote 1: 49.00 C | Local: 50.00 C | Remote 2: 46.00 C | Fan: stopped | LM75: 36.00 C
 ```
 
-## Power Mac G5 (experimental)
+## Power Mac G5
 
-On a PowerPC 970, 970FX or 970MP, `PowerMgr` does the idle nap
-(`HID0[NAP]`, `MSR[POW]`, sequence from the IBM PowerPC 970FX User's
-Manual, 9.3.1), and `PowerMgr STATUS` shows the fans and temperatures of a
-PowerMac11,2: fans and core temperatures through its SMU, the other
-sensors (DS1775, DS1631, MAX6690) from the U4 bridge's I2C cell. It only
-reads; the fans are not controlled yet. DFS2, ICTC and the G4's addresses
-are left alone. The SMU code (`src/smu.h`, shared with the PMU tool) is
-tested against a simulated SMU, the rest in QEMU, whose 970 ignores
-`HID0[NAP]`; **nothing of it has run on a real G5 yet**.
+Tested on one machine: a Power Mac G5 Dual 2.5 GHz (PowerMac11,2,
+PPC970MP) with a patched AmigaOS 4.1 kernel.
+
+- **Idle nap** (`HID0[NAP]`, `MSR[POW]`, sequence from the IBM PowerPC
+  970FX User's Manual, 9.3.1): 95 to 98 % idle on Workbench; the cores went
+  from 51 to 38 C, by the CPU board's own voltage and current readings
+  from about 66 W to 35 W.
+- **Fans**, through the SMU: the CPU fans follow the hotter core (quiet up
+  to 52 C, full speed at 72 C), the backside fan the bridge chip, the drive
+  bay and slot fans the sensors there. Up at once, down within a minute.
+  `FANS=FULL` and `FANS=AUTO` switch by hand.
+- **Safety**: all fans run at full speed if a sensor fails, a core reaches
+  `CRIT` (75 C), the overheat signal is set or a fan does not take its
+  speed, and when the daemon ends. If no program talks to the SMU for a
+  while, it runs them at full speed by itself.
+- `STATUS` shows the core temperatures (1/64 C, from the CPU board through
+  the SMU), the DS1775, DS1631 and MAX6690 on the U4 bridge's I2C cell, and
+  every fan's speed and limits.
+
+Not tried on hardware: the fan curve under heavy load, a sensor failure
+(both in `make test` only), and other G5 models. DFS2, ICTC and the G4's
+addresses are left alone. `src/smu.h` and `src/smu_hw.h` are shared with the
+[PMU tool](https://github.com/apolkosnik/amigaos4-pmu).
 
 ## Measured Cooling on Mac mini G4 (1.33 GHz MPC7447A, AmigaOS 4.1 FE Update 3)
 
@@ -79,7 +93,7 @@ Run >NIL: C:PowerMgr QUIET
 ### CLI Commands
 
 ```
-PowerMgr [STATUS] [TEMP] [DAEMON] [NAP=ON|OFF] [SPEED=AUTO|HIGH|LOW]
+PowerMgr [STATUS] [TEMP] [DAEMON] [NAP=ON|OFF] [SPEED=AUTO|HIGH|LOW] [FANS=AUTO|FULL]
          [THROTTLE=ON|OFF] [WARN=<C>] [CRIT=<C>] [INTERVAL=<secs>]
          [QUIET] [QUIT]
 ```
@@ -94,6 +108,7 @@ PowerMgr SPEED=LOW       ; Force half clock (DFS2)
 PowerMgr SPEED=AUTO      ; Automatic load & temperature-based DFS2
 PowerMgr NAP=OFF         ; Temporarily disable NAP idle
 PowerMgr NAP=ON          ; Re-enable NAP idle
+PowerMgr FANS=FULL       ; Power Mac G5: all fans at full speed (FANS=AUTO: back to automatic)
 PowerMgr WARN=62 CRIT=72 ; Adjust thermal thresholds (Celsius)
 PowerMgr QUIT            ; Stop daemon cleanly and restore original HID0/HID1/ICTC
 ```

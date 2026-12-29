@@ -122,6 +122,7 @@ void pm_policy_default_cfg(pm_policy_cfg_t *cfg)
     cfg->warn_c           = 65;
     cfg->crit_c           = 75;
     cfg->hysteresis_c     = 4;
+    cfg->fans_full        = 0;
 }
 
 void pm_policy_init_state(pm_policy_state_t *st)

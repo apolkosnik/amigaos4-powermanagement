@@ -8,6 +8,7 @@
  */
 #include "pm_i2c.h"
 #include "pm_cpu.h"
+#include "pm_policy.h"
 #include "pm_machine.h"
 #include "pm_uni2c.h"
 
@@ -368,6 +369,16 @@ int pm_sensor_init(uint64_t tb_hz)
         g_tb_per_ms = 41600u;
 
     g_sensor_present = 0;
+    {
+        /* A G5 has an SMU instead of the PMU: nothing here fits it */
+        pm_cpu_regs_t regs;
+
+        pm_cpu_read_regs(&regs);
+        if (pm_is_970(regs.pvr)) {
+            g_machine = PM_MACHINE_G5;
+            return 0;
+        }
+    }
     if (!find_apple_via())
         return 0;
 

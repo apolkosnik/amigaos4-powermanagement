@@ -29,6 +29,7 @@ const char *pm_machine_str(pm_machine_t m)
     switch (m) {
     case PM_MACHINE_MACMINI:   return "Mac mini G4";
     case PM_MACHINE_POWERBOOK: return "PowerBook/iBook G4";
+    case PM_MACHINE_G5:        return "Power Mac G5";
     default:                   return "unknown Mac";
     }
 }

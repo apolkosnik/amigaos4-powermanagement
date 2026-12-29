@@ -17,7 +17,7 @@ CFLAGS  := -O2 -Wall -Wextra -Werror -std=gnu99 -mcpu=7450
 LDFLAGS :=
 
 TARGET      := build/PowerMgr
-SRCS        := src/main.c src/pm_cpu.c src/pm_i2c.c src/pm_policy.c src/pm_machine.c src/pm_uni2c.c
+SRCS        := src/main.c src/pm_cpu.c src/pm_i2c.c src/pm_policy.c src/pm_machine.c src/pm_uni2c.c src/pm_g5.c
 OBJS        := $(patsubst src/%.c,build/%.o,$(SRCS))
 PACKAGE_DIR := build/pkg/PowerMgr
 PACKAGE_LHA := build/powermgr.lha

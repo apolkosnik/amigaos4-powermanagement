@@ -53,6 +53,15 @@ static void test_max6642_decode(void)
 
 static void test_register_helpers(void)
 {
+    {
+        pm_cpu_caps_t c;
+        /* G5: nap only; HID0 is the upper word as Open Firmware leaves it */
+        pm_detect_cpu_caps(0x00440101u, 0, &c);
+        assert(c.can_nap == 1 && c.can_dfs2 == 0 && c.can_ictc == 0);
+        assert(pm_is_970(0x00440101u) && pm_is_970(0x003c0300u) && !pm_is_970(0x80030102u));
+        assert(pm_hid0_enable_nap(0x00111081u) == 0x00511081u);
+    }
+
     /* Observed AmigaOS 4 Mac mini G4 HID0: 0x8490c0bc (DOZE=1, NAP=0, DPM=1) */
     uint32_t h = pm_hid0_enable_nap(0x8490c0bcu);
     assert(h == 0x8450c0bcu);

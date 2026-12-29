@@ -38,6 +38,12 @@ void pm_detect_cpu_caps(uint32_t pvr, uint32_t uninorth_rev, pm_cpu_caps_t *caps
         caps->can_ictc = 1;
         caps->can_nap  = 1;
         break;
+    case PVR_VER_970:
+    case PVR_VER_970FX:
+    case PVR_VER_970MP:
+        /* no DFS2 or ICTC; its frequency scaling is not used */
+        caps->can_nap  = 1;
+        break;
     default:
         break;
     }
@@ -53,6 +59,13 @@ void pm_detect_cpu_caps(uint32_t pvr, uint32_t uninorth_rev, pm_cpu_caps_t *caps
     }
 }
 
+int pm_is_970(uint32_t pvr)
+{
+    uint16_t ver = (uint16_t)(pvr >> 16);
+
+    return ver == PVR_VER_970 || ver == PVR_VER_970FX || ver == PVR_VER_970MP;
+}
+
 const char *pm_cpu_name(uint32_t pvr)
 {
     uint16_t ver = (uint16_t)(pvr >> 16);
@@ -65,6 +78,9 @@ const char *pm_cpu_name(uint32_t pvr)
     case PVR_VER_7410:  return "MPC7410 (G4)";
     case PVR_VER_7400:  return "MPC7400 (G4)";
     case PVR_VER_750:   return "PPC750 (G3)";
+    case PVR_VER_970:   return "PPC970 (G5)";
+    case PVR_VER_970FX: return "PPC970FX (G5)";
+    case PVR_VER_970MP: return "PPC970MP (G5)";
     default:            return "PowerPC";
     }
 }

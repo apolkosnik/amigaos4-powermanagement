@@ -10,6 +10,7 @@
  */
 #include "pm_cpu.h"
 #include "pm_i2c.h"
+#include "pm_g5.h"
 #include "pm_ipc.h"
 #include "pm_policy.h"
 
@@ -27,7 +28,7 @@
 #include <strings.h>
 
 static const char verstag[] __attribute__((used)) =
-    "$VER: PowerMgr 1.1 (23.12.2026) AmigaOS 4 PowerPC G4 Power Management";
+    "$VER: PowerMgr 1.2 (28.12.2026) AmigaOS 4 PowerPC G4/G5 Power Management";
 static const char stack_cookie[] __attribute__((used)) = "$STACK: 65536";
 
 #define ARGS_TEMPLATE \
@@ -89,6 +90,8 @@ static void print_temp_line(const pm_temp_reading_t *t, pm_machine_t machine)
     if (!t || !t->valid) {
         if (machine == PM_MACHINE_POWERBOOK)
             printf("ADT7467: not detected\n");
+        else if (machine == PM_MACHINE_G5)
+            printf("Power Mac G5, see below\n");
         else if (machine != PM_MACHINE_MACMINI)
             printf("none (unknown Mac: not probed)\n");
         else
@@ -150,7 +153,10 @@ static void print_full_status(const pm_ipc_msg_t *s, int daemon_running)
     printf("\n");
     printf("  Machine  : %s\n", pm_machine_str((pm_machine_t)s->machine));
 
-    if (base_mhz > 0) {
+    if (pm_is_970(s->caps.pvr)) {
+        if (base_mhz > 0)
+            printf("  Clock    : %lu MHz\n", (unsigned long)base_mhz);
+    } else if (base_mhz > 0) {
         printf("  Clock    : %lu MHz (base %lu MHz, DFS2=%s, mode=%s%s)\n",
                (unsigned long)eff_mhz, (unsigned long)base_mhz,
                (s->hid1 & PM_HID1_DFS2) ? "HALF" : "FULL",
@@ -168,7 +174,8 @@ static void print_full_status(const pm_ipc_msg_t *s, int daemon_running)
            (unsigned)((s->hid0 >> 22) & 1u),
            (unsigned)((s->hid0 >> 21) & 1u),
            (unsigned)((s->hid0 >> 20) & 1u));
-    printf("  HID1/ICTC: HID1=0x%08lx  MSSCR0=0x%08lx  ICTC=0x%08lx (%s)\n",
+    if (!pm_is_970(s->caps.pvr))
+        printf("  HID1/ICTC: HID1=0x%08lx  MSSCR0=0x%08lx  ICTC=0x%08lx (%s)\n",
            (unsigned long)s->hid1, (unsigned long)s->msscr0, (unsigned long)s->ictc,
            (s->ictc & 1u) ? "THROTTLED" : "OFF");
 
@@ -188,6 +195,8 @@ static void print_full_status(const pm_ipc_msg_t *s, int daemon_running)
     }
     printf("  Sensors  : ");
     print_temp_line(&s->temp, (pm_machine_t)s->machine);
+    if (s->machine == PM_MACHINE_G5)
+        pm_g5_print_fans();
 }
 
 static int parse_on_off(const char *s, uint8_t *out)
@@ -393,7 +402,7 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
     }
 
     if (!quiet) {
-        printf("PowerMgr 1.1 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
+        printf("PowerMgr 1.2 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
                pm_machine_str(pm_machine()), pm_cpu_name(orig_regs.pvr),
                (unsigned long)(cpu_hz / 1000000ull),
                (idle_spawned && cfg.nap_requested) ? "ON" : "OFF",

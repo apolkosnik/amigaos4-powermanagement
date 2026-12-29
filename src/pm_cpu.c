@@ -15,6 +15,42 @@ static inline uint32_t mfspr_hid1(void)   { uint32_t v; __asm__ volatile("mfspr 
 static inline uint32_t mfspr_msscr0(void) { uint32_t v; __asm__ volatile("mfspr %0, 1014" : "=r"(v)); return v; }
 static inline uint32_t mfspr_ictc(void)   { uint32_t v; __asm__ volatile("mfspr %0, 1019" : "=r"(v)); return v; }
 
+/*
+ * The 970's HID0 has 64 bits. Its upper word (bits 0-31, with NAP and DPM) is
+ * what the rest of the program knows as hid0. Interrupts stay off while a
+ * register holds 64 bits. Update sequence: 970FX User's Manual, 2.1.2 note 1.
+ */
+static uint32_t hid0_970(int write, uint32_t upper)
+{
+    uint32_t msr, v, t;
+
+    __asm__ volatile("mfmsr %0" : "=r"(msr));
+    __asm__ volatile("mtmsr %0; isync" : : "r"(msr & ~0x00008000u) : "memory");
+    if (write) {
+        __asm__ volatile(
+            ".machine push\n\t"
+            ".machine \"power4\"\n\t"
+            "mfspr %0, 1008\n\t"
+            "clrldi %0, %0, 32\n\t"
+            "sldi %1, %2, 32\n\t"
+            "or %0, %0, %1\n\t"
+            "sync\n\t"
+            "mtspr 1008, %0\n\t"
+            "isync\n\t"
+            ".machine pop"
+            : "=&r"(v), "=&r"(t) : "r"(upper) : "memory");
+    }
+    __asm__ volatile(
+        ".machine push\n\t"
+        ".machine \"power4\"\n\t"
+        "mfspr %0, 1008\n\t"
+        "srdi %0, %0, 32\n\t"
+        ".machine pop"
+        : "=r"(v));
+    __asm__ volatile("mtmsr %0; isync" : : "r"(msr) : "memory");
+    return v;
+}
+
 static int is_745x_pvr(uint32_t pvr)
 {
     uint16_t ver = (uint16_t)(pvr >> 16);
@@ -62,6 +98,16 @@ void pm_cpu_read_regs(pm_cpu_regs_t *out)
     IExec->Forbid();
     APTR old = IExec->SuperState();
     pvr  = mfspr_pvr();
+    if (pm_is_970(pvr)) {
+        /* no BATs, MSSCR0 or ICTC (SPR 1014 is HID5 there) */
+        hid0 = hid0_970(0, 0);
+        IExec->UserState(old);
+        IExec->Permit();
+        out->pvr  = pvr;
+        out->hid0 = hid0;
+        out->hid1 = out->msscr0 = out->ictc = out->uninorth_rev = 0;
+        return;
+    }
     hid0 = mfspr_hid0();
     hid1 = mfspr_hid1();
     if (is_745x_pvr(pvr)) {
@@ -95,6 +141,12 @@ void pm_cpu_write_hid0(uint32_t val)
     IExec->Forbid();
     APTR old = IExec->SuperState();
     uint32_t msr, msr_noee;
+    if (pm_is_970(mfspr_pvr())) {
+        (void)hid0_970(1, val);
+        IExec->UserState(old);
+        IExec->Permit();
+        return;
+    }
     __asm__ volatile("mfmsr %0" : "=r"(msr));
     msr_noee = msr & ~0x00008000u;
     __asm__ volatile(
@@ -174,6 +226,34 @@ uint32_t pm_cpu_nap_once(void)
      */
     IExec->Forbid();
     APTR old = IExec->SuperState();
+    if (pm_is_970(mfspr_pvr())) {
+        /*
+         * 970FX User's Manual, 9.3.1: dssall, sync, mtmsr with POW and EE,
+         * isync. The interrupt that ends the nap clears POW. The bounded
+         * loop is for the time until the core has stopped. VEC is on so
+         * that dssall cannot raise "AltiVec unavailable" here.
+         */
+        uint32_t t;
+
+        __asm__ volatile("mfmsr %0" : "=r"(msr));
+        __asm__ volatile("mtmsr %0; isync" : : "r"(msr | 0x02000000u) : "memory");
+        t0 = pm_read_tbl();
+        __asm__ volatile(
+            ".long 0x7e00066c\n\t"
+            "sync\n\t"
+            "mtmsr %1\n\t"
+            "isync\n\t"
+            "li %0, 128\n\t"
+            "mtctr %0\n\t"
+            "1: isync\n\t"
+            "bdnz 1b\n\t"
+            : "=&r"(t) : "r"(msr | 0x02048000u) : "ctr", "memory");
+        t1 = pm_read_tbl();
+        __asm__ volatile("sync; mtmsr %0; isync" : : "r"(msr & ~0x00040000u) : "memory");
+        IExec->UserState(old);
+        IExec->Permit();
+        return (uint32_t)(t1 - t0);
+    }
     t0 = pm_read_tbl();
     __asm__ volatile(
         ".long 0x7e00066c\n\t"         /* dssall (stop AltiVec streams) */

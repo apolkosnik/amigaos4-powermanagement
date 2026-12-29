@@ -45,6 +45,18 @@ chip's PCI ID (Radeon 9200 `1002:5962` = Mac mini; Mobility Radeon
 Sensors  : ADT7467 Remote 1: 49.00 C | Local: 50.00 C | Remote 2: 46.00 C | Fan: stopped | LM75: 36.00 C
 ```
 
+## Power Mac G5 (experimental)
+
+On a PowerPC 970, 970FX or 970MP, `PowerMgr` does the idle nap
+(`HID0[NAP]`, `MSR[POW]`, sequence from the IBM PowerPC 970FX User's
+Manual, 9.3.1), and `PowerMgr STATUS` shows the fans and temperatures of a
+PowerMac11,2: fans and core temperatures through its SMU, the other
+sensors (DS1775, DS1631, MAX6690) from the U4 bridge's I2C cell. It only
+reads; the fans are not controlled yet. DFS2, ICTC and the G4's addresses
+are left alone. The SMU code (`src/smu.h`, shared with the PMU tool) is
+tested against a simulated SMU, the rest in QEMU, whose 970 ignores
+`HID0[NAP]`; **nothing of it has run on a real G5 yet**.
+
 ## Measured Cooling on Mac mini G4 (1.33 GHz MPC7447A, AmigaOS 4.1 FE Update 3)
 
 | State | MAX6642 Local (`0x00`, lim 70 °C) | MAX6642 Remote (`0x01`, lim 120 °C) | Alarm |

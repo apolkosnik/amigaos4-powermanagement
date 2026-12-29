@@ -19,6 +19,17 @@
 #define PVR_VER_7457    0x8002u
 #define PVR_VER_7447A   0x8003u
 #define PVR_VER_7448    0x8004u
+#define PVR_VER_970     0x0039u
+#define PVR_VER_970FX   0x003cu
+#define PVR_VER_970MP   0x0044u
+
+/*
+ * PowerPC 970 (G5), "IBM PowerPC 970FX RISC Microprocessor User's Manual":
+ * HID0 is 64 bits wide; NAP (9) and DPM (11) have the same numbers as on the
+ * G4, but in the upper word. pm_cpu.c reads and writes that word on a G5,
+ * so the PM_HID0_ masks below fit both. There is no DOZE or SLEEP bit.
+ */
+int pm_is_970(uint32_t pvr);
 
 /* MPC74xx HID0 power-management bits (PowerPC big-endian bit numbering) */
 #define PM_HID0_DOZE    0x00800000u /* bit 8  (ignored on 7447A) */

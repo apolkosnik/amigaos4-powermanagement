@@ -6,14 +6,16 @@
 #include "pm_fans.h"
 
 /* Quiet speed up to low, then in a straight line to the fan's maximum at high.
- * The quiet speeds are those the SMU itself sets on a PowerMac11,2; it held
- * an idle machine at 51 C (cores) and 50 C (bridge) with them. */
+ * The quiet speeds are those the SMU itself sets on a PowerMac11,2, except the
+ * CPU fans': it runs them at 1455 and 1500, which kept the cores of an idle,
+ * napping machine at 37 C. They get slower and start to speed up earlier
+ * instead; from 55 C on they turn about as fast as with 1455 and 52 C. */
 static const struct {
     uint8_t location;
     int quiet, low, high;             /* rpm, tenths of a degree */
 } curve[] = {
-    { 0x30, 1455, 520, 720 }, { 0x31, 1455, 520, 720 },     /* CPU intakes */
-    { 0x34, 1500, 520, 720 }, { 0x35, 1500, 520, 720 },     /* CPU exhausts */
+    { 0x30, 1000, 480, 720 }, { 0x31, 1000, 480, 720 },     /* CPU intakes */
+    { 0x34, 1030, 480, 720 }, { 0x35, 1030, 480, 720 },     /* CPU exhausts */
     { 0x10, 1100, 500, 700 },                               /* backside: bridge */
     { 0x40, 1000, 320, 450 },                               /* drive bay */
     { 0x50, 1560, 400, 550 },                               /* expansion slots */

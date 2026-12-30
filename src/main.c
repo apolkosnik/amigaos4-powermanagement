@@ -28,7 +28,7 @@
 #include <strings.h>
 
 static const char verstag[] __attribute__((used)) =
-    "$VER: PowerMgr 1.4 (29.12.2026) AmigaOS 4 PowerPC G4/G5 Power Management";
+    "$VER: PowerMgr 1.5 (30.12.2026) AmigaOS 4 PowerPC G4/G5 Power Management";
 static const char stack_cookie[] __attribute__((used)) = "$STACK: 65536";
 
 #define ARGS_TEMPLATE \
@@ -406,7 +406,7 @@ static int run_daemon(const pm_policy_cfg_t *init_cfg, uint32_t interval_secs, i
     }
 
     if (!quiet) {
-        printf("PowerMgr 1.4 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
+        printf("PowerMgr 1.5 started (%s, %s, %lu MHz, NAP=%s, DFS2=%s, sensor=%s)\n",
                pm_machine_str(pm_machine()), pm_cpu_name(orig_regs.pvr),
                (unsigned long)(cpu_hz / 1000000ull),
                (idle_spawned && cfg.nap_requested) ? "ON" : "OFF",

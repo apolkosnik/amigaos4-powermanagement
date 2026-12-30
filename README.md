@@ -55,7 +55,7 @@ PPC970MP) with a patched AmigaOS 4.1 kernel.
   from 51 to 38 C, by the CPU board's own voltage and current readings
   from about 66 W to 35 W.
 - **Fans**, through the SMU: the CPU fans follow the hotter core (quiet up
-  to 52 C, full speed at 72 C), the backside fan the bridge chip, the drive
+  to 48 C, full speed at 72 C), the backside fan the bridge chip, the drive
   bay and slot fans the sensors there. Up at once, down within a minute.
   `FANS=FULL` and `FANS=AUTO` switch by hand.
 - **Safety**: all fans run at full speed if a sensor fails, a core reaches
